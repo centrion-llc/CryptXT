@@ -1,0 +1,5 @@
+This sample document can be encrypted with:
+
+    cryptxt encrypt example.txt
+
+CryptXT asks for a passphrase and writes an age-encrypted output file.
