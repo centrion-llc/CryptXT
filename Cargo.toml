@@ -5,11 +5,11 @@ edition = "2021"
 description = "A streaming file and message encryption CLI maintained by Centrion"
 license = "MPL-2.0"
 repository = "https://github.com/centrion-llc/CryptXT"
-homepage = "https://github.com/centrion-llc/CryptXT"
+homepage = "https://centrion.org"
 readme = "README.md"
 keywords = ["encryption", "age", "privacy", "security", "cli"]
 categories = ["command-line-utilities", "cryptography"]
-rust-version = "1.88"
+rust-version = "1.89"
 
 [dependencies]
 age = { version = "0.12.1", features = ["armor"] }

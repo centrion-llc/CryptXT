@@ -1,4 +1,6 @@
-use std::fs::{self, File};
+use std::fs;
+#[cfg(unix)]
+use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -157,9 +159,21 @@ fn prune_history(directory: &Path, retention: usize) -> Result<()> {
             })?;
         }
     }
+    sync_history_directory(directory)?;
+    Ok(())
+}
+
+#[cfg(unix)]
+fn sync_history_directory(directory: &Path) -> Result<()> {
     File::open(directory)
         .and_then(|folder| folder.sync_all())
-        .context("cannot sync history directory after pruning")?;
+        .context("cannot sync history directory after pruning")
+}
+
+// Match the storage layer's behavior: the standard library cannot open a
+// directory as a File on Windows, while Unix supports the explicit flush.
+#[cfg(not(unix))]
+fn sync_history_directory(_directory: &Path) -> Result<()> {
     Ok(())
 }
 

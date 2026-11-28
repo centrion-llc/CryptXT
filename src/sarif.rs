@@ -275,7 +275,10 @@ fn rule_title(rule_id: &str) -> &'static str {
 }
 
 fn path_uri(path: &Path) -> String {
-    let normalized = if path.is_absolute() {
+    // Rooted paths include `/workspace/...` on Unix and `\workspace\...` on
+    // Windows. Redact either form to the filename so machine-specific roots
+    // never leak into a SARIF report.
+    let normalized = if path.is_absolute() || path.has_root() {
         path.file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default()

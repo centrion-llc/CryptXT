@@ -276,7 +276,14 @@ fn unpack_tar_into<R: Read>(
 }
 
 fn safe_relative_path(path: &Path) -> bool {
-    if path.as_os_str().is_empty() || path.to_string_lossy().contains('\\') {
+    if path.as_os_str().is_empty() {
+        return false;
+    }
+    // A backslash is a native path separator on Windows, but an ordinary filename
+    // character on Unix. Reject it on Unix so an archive remains safe to extract
+    // on Windows; on Windows `components()` already splits and validates it.
+    #[cfg(not(windows))]
+    if path.to_string_lossy().contains('\\') {
         return false;
     }
     path.components()

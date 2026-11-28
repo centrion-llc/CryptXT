@@ -1,6 +1,6 @@
 # CryptXT
 
-CryptXT is a command-line tool for encrypting files, directories, and messages. It is written in Rust and maintained by [Centrion](https://github.com/centrion-llc).
+CryptXT is a command-line tool for encrypting files, directories, and messages. It is written in Rust and maintained by [Centrion](https://centrion.org).
 
 New encrypted data uses the interoperable [age](https://age-encryption.org/) format through the Rust `age` library. CryptXT also reads files and Base64 messages produced by the previous Python implementation so they can be migrated.
 
