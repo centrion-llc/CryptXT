@@ -518,11 +518,11 @@ mod tests {
 
     #[test]
     fn identity_loading_rejects_symbolic_links_and_oversized_inputs() {
-        let identity = x25519::Identity::generate();
-        let real = identity_file(&identity);
         #[cfg(unix)]
         {
             use std::os::unix::fs::symlink;
+            let identity = x25519::Identity::generate();
+            let real = identity_file(&identity);
             let directory = tempfile::tempdir().unwrap();
             let link = directory.path().join("identity-link");
             symlink(real.path(), &link).unwrap();
