@@ -34,8 +34,10 @@ CSV migration supports Bitwarden, LastPass, and KeePass exports. Parsing is boun
 
 Credential health, policy, audit, and summary outputs omit secret values. Health findings include entry identifiers and titles to make remediation possible. `--fail-on-critical` can turn critical health findings into a non-zero command result for automation.
 
+`vault posture` provides a single aggregate report for inventory, credential health, policy violations, and validated audit history. Its JSON report deliberately excludes entry titles, identifiers, and secret values while retaining severity and rule counts for dashboards. The default CI threshold fails on critical findings; warning-level failure is opt-in. Snapshot history also supports JSON output and includes only encrypted file names and integrity metadata.
+
 ## Scanning and release integrity
 
-The source scanner recognizes common provider token formats and configurable organization token prefixes. It reports redacted excerpts and can serialize findings as GitHub SARIF 2.1.0 with relative source paths. A release manifest hashes regular files with SHA-256 or BLAKE3 and reports modified, missing, or untracked paths; it is an integrity comparison, not a signed provenance statement.
+The source scanner recognizes common provider token formats and configurable organization token prefixes. It reports redacted excerpts and can serialize findings as GitHub SARIF 2.1.0 with relative source paths. CI can choose a minimum finding severity and fail when traversal issues or result truncation leave the scan incomplete. Shell completions are generated directly from the CLI definition. A release manifest hashes regular files with SHA-256 or BLAKE3 and reports modified, missing, or untracked paths; it is an integrity comparison, not a signed provenance statement.
 
 `cryptxt doctor` inspects configuration, vault headers, identity file formats, and local permissions without unlocking the vault. It verifies basic format and permission properties, not the authenticity of encrypted vault contents.

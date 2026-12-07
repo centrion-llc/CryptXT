@@ -227,7 +227,12 @@ pub enum VaultCommand {
     /// Rotate the vault's encryption passphrase.
     RotatePassphrase(VaultPathArgs),
     /// List verified encrypted snapshots for a vault.
-    History(VaultPathArgs),
+    History {
+        #[command(flatten)]
+        vault: VaultPathArgs,
+        #[arg(long)]
+        json: bool,
+    },
     /// Restore a verified encrypted snapshot.
     Restore {
         #[command(flatten)]
@@ -271,6 +276,18 @@ pub enum VaultCommand {
         policy_file: Option<PathBuf>,
         #[arg(long)]
         json: bool,
+    },
+    /// Create a combined, redacted vault health and policy report.
+    Posture {
+        #[command(flatten)]
+        vault: VaultPathArgs,
+        #[arg(long, value_enum)]
+        profile: Option<CliSecurityProfile>,
+        #[arg(long)]
+        json: bool,
+        /// Return a non-zero status when a finding meets this severity.
+        #[arg(long, value_enum, default_value_t = CliPostureThreshold::Critical)]
+        fail_on: CliPostureThreshold,
     },
     /// Write an editable JSON security policy based on a built-in profile.
     PolicyTemplate {
@@ -497,6 +514,13 @@ pub enum CliSecurityProfile {
     HighSecurity,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
+pub enum CliPostureThreshold {
+    Never,
+    Critical,
+    Warning,
+}
+
 impl From<CliSecurityProfile> for PolicyProfile {
     fn from(value: CliSecurityProfile) -> Self {
         match value {
@@ -651,7 +675,9 @@ pub fn run(command: VaultCommand) -> Result<()> {
         VaultCommand::RotatePassphrase(args) => {
             rotate_passphrase(&resolve_vault_path(&args.vault)?)
         }
-        VaultCommand::History(args) => show_history(&resolve_vault_path(&args.vault)?),
+        VaultCommand::History { vault, json } => {
+            show_history(&resolve_vault_path(&vault.vault)?, json)
+        }
         VaultCommand::Restore {
             vault,
             snapshot,
@@ -698,6 +724,27 @@ pub fn run(command: VaultCommand) -> Result<()> {
                 profile.policy()
             };
             evaluate_policy(&resolve_vault_path(&vault.vault)?, selected_policy, json)
+        }
+        VaultCommand::Posture {
+            vault,
+            profile,
+            json,
+            fail_on,
+        } => {
+            let profile = match profile {
+                Some(profile) => profile.into(),
+                None => configured_policy_profile()?,
+            };
+            show_posture(
+                &resolve_vault_path(&vault.vault)?,
+                profile,
+                json,
+                match fail_on {
+                    CliPostureThreshold::Never => super::posture::FailThreshold::Never,
+                    CliPostureThreshold::Critical => super::posture::FailThreshold::Critical,
+                    CliPostureThreshold::Warning => super::posture::FailThreshold::Warning,
+                },
+            )
         }
         VaultCommand::PolicyTemplate { output, profile } => {
             let profile = match profile {
@@ -937,6 +984,64 @@ fn evaluate_policy(
     }
     if !report.passed() {
         bail!("vault does not satisfy the selected policy profile");
+    }
+    Ok(())
+}
+
+fn show_posture(
+    path: &Path,
+    profile: PolicyProfile,
+    as_json: bool,
+    threshold: super::posture::FailThreshold,
+) -> Result<()> {
+    let repository = unlock(path)?;
+    let report =
+        super::posture::evaluate(repository.document(), &profile.policy(), now_seconds()?)?;
+    if as_json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        let critical = report
+            .credential_health
+            .findings
+            .by_severity
+            .get("critical")
+            .copied()
+            .unwrap_or_default();
+        let warnings = report
+            .credential_health
+            .findings
+            .by_severity
+            .get("warning")
+            .copied()
+            .unwrap_or_default();
+        let information = report
+            .credential_health
+            .findings
+            .by_severity
+            .get("information")
+            .copied()
+            .unwrap_or_default();
+        println!("Vault posture at revision {}", report.revision);
+        println!(
+            "Inventory: {} entries, {} expired, {} expiring within 30 days, {} logins without TOTP",
+            report.inventory.total_entries,
+            report.inventory.expired_entries,
+            report.inventory.expiring_within_30_days,
+            report.inventory.login_entries_without_totp
+        );
+        println!("Audit history: valid ({} events)", report.audit_event_count);
+        println!(
+            "Credential health: {} critical, {} warning, {} informational findings",
+            critical, warnings, information
+        );
+        println!(
+            "Policy `{}`: {} violation(s)",
+            report.policy.profile,
+            report.policy.violations.by_severity.values().sum::<usize>()
+        );
+    }
+    if !report.passes(threshold) {
+        bail!("vault posture findings meet the configured failure threshold");
     }
     Ok(())
 }
@@ -1707,9 +1812,34 @@ fn rotate_passphrase(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn show_history(path: &Path) -> Result<()> {
+fn show_history(path: &Path, as_json: bool) -> Result<()> {
     let repository = unlock(path)?;
     let snapshots = repository.snapshots()?;
+    if as_json {
+        #[derive(Serialize)]
+        struct SnapshotHistoryRow {
+            created_at: i64,
+            encrypted_bytes: u64,
+            sha256: String,
+            file_name: String,
+        }
+        let rows: Vec<_> = snapshots
+            .iter()
+            .map(|snapshot| SnapshotHistoryRow {
+                created_at: snapshot.metadata.created_at,
+                encrypted_bytes: snapshot.metadata.encrypted_bytes,
+                sha256: snapshot.metadata.sha256.clone(),
+                file_name: snapshot
+                    .ciphertext_path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned(),
+            })
+            .collect();
+        println!("{}", serde_json::to_string_pretty(&rows)?);
+        return Ok(());
+    }
     if snapshots.is_empty() {
         println!("No snapshots are available.");
         return Ok(());

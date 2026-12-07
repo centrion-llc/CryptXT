@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use age::secrecy::ExposeSecret;
 use age::x25519::Identity;
 use anyhow::{bail, Context, Result};
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
 use digest::Digest;
 use sha2::{Sha256, Sha512};
 use tempfile::NamedTempFile;
@@ -165,6 +165,12 @@ enum Command {
         max_file_size_bytes: u64,
         #[arg(long)]
         fail_on_critical: bool,
+        /// Return a non-zero status for findings at or above this severity.
+        #[arg(long, value_enum, conflicts_with = "fail_on_critical")]
+        fail_on: Option<scanner::SecretSeverity>,
+        /// Return a non-zero status when scanning reports access errors or incomplete results.
+        #[arg(long)]
+        fail_on_issues: bool,
         #[arg(long)]
         scan_binary_files: bool,
         #[arg(long)]
@@ -190,6 +196,11 @@ enum Command {
     Manifest {
         #[command(subcommand)]
         command: ManifestCommand,
+    },
+    /// Generate shell completion definitions for the CryptXT command line.
+    Completions {
+        #[arg(value_enum)]
+        shell: clap_complete::Shell,
     },
 }
 
@@ -261,6 +272,8 @@ struct ScanCommandOptions {
     include_hidden: bool,
     max_file_size_bytes: u64,
     fail_on_critical: bool,
+    fail_on: Option<scanner::SecretSeverity>,
+    fail_on_issues: bool,
     scan_binary_files: bool,
     max_files: Option<usize>,
     max_findings: Option<usize>,
@@ -357,6 +370,8 @@ fn run() -> Result<()> {
             include_hidden,
             max_file_size_bytes,
             fail_on_critical,
+            fail_on,
+            fail_on_issues,
             scan_binary_files,
             max_files,
             max_findings,
@@ -370,6 +385,8 @@ fn run() -> Result<()> {
                 include_hidden,
                 max_file_size_bytes,
                 fail_on_critical,
+                fail_on,
+                fail_on_issues,
                 scan_binary_files,
                 max_files,
                 max_findings,
@@ -383,6 +400,10 @@ fn run() -> Result<()> {
             strict,
         } => doctor_command(vault.as_deref(), &identities, json, strict),
         Command::Manifest { command } => manifest_command(command),
+        Command::Completions { shell } => {
+            clap_complete::generate(shell, &mut Cli::command(), "cryptxt", &mut io::stdout());
+            Ok(())
+        }
     }
 }
 
@@ -425,6 +446,8 @@ fn scan_command(paths: Vec<PathBuf>, command: ScanCommandOptions) -> Result<()> 
         include_hidden,
         max_file_size_bytes,
         fail_on_critical,
+        fail_on,
+        fail_on_issues,
         scan_binary_files,
         max_files,
         max_findings,
@@ -491,8 +514,22 @@ fn scan_command(paths: Vec<PathBuf>, command: ScanCommandOptions) -> Result<()> 
             eprintln!("scan: result limit reached; some files or findings may not be included");
         }
     }
-    if fail_on_critical && report.has_critical_findings() {
-        bail!("critical credential findings were detected");
+    let minimum_severity =
+        fail_on.or_else(|| fail_on_critical.then_some(scanner::SecretSeverity::Critical));
+    if let Some(minimum_severity) = minimum_severity {
+        if report
+            .findings
+            .iter()
+            .any(|finding| finding.severity >= minimum_severity)
+        {
+            bail!(
+                "credential findings at or above {} severity were detected",
+                minimum_severity.label()
+            );
+        }
+    }
+    if fail_on_issues && (!report.issues.is_empty() || report.truncated) {
+        bail!("scan was incomplete or reported file access issues");
     }
     Ok(())
 }
