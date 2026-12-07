@@ -6,6 +6,7 @@ pub mod import_export;
 pub mod migration;
 pub mod model;
 pub mod policy;
+pub mod posture;
 pub mod query;
 pub mod repository;
 pub mod storage;

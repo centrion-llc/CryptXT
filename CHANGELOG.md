@@ -2,6 +2,15 @@
 
 User-visible changes are recorded here.
 
+## Unreleased
+
+### Added
+
+- A consolidated `vault posture` report for inventory, credential health, audit-chain validity, and policy results, with redacted JSON output and configurable CI failure thresholds.
+- Scanner severity thresholds through `--fail-on`, plus `--fail-on-issues` to reject incomplete scans in automation.
+- JSON output for verified encrypted snapshot history.
+- Shell completion generation for Bash, Elvish, Fish, PowerShell, and Zsh.
+
 ## 2.0.0-beta.2 — expanded beta
 
 ### Added

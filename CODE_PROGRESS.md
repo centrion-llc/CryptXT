@@ -13,5 +13,6 @@ Use `./scripts/count-rust-code.sh`. The target is the Tokei `code` count for `sr
 | Baseline | 1,287 | 15,000 | 8.58% |
 | Feature expansion: vault, migration, scanning, manifests, diagnostics | 14,442 | 15,000 | 96.28% |
 | Beta.2 release candidate | 15,044 | 15,000 | Complete |
+| Unreleased posture, CI controls, and shell completions | 15,390 | 15,000 | Complete |
 
-The final count was produced with `./scripts/count-rust-code.sh` after formatting. The script counts Rust implementation and test code under `src/`; it excludes blank lines and comments. The result is checked again with the final release verification.
+The current count was produced with `./scripts/count-rust-code.sh` after formatting. The script counts Rust implementation and test code under `src/`; it excludes blank lines and comments. Beta.2's 15,044-line count remains recorded as its historical release checkpoint.

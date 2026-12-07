@@ -22,6 +22,9 @@ New encrypted data uses the interoperable [age](https://age-encryption.org/) for
 - CSV migration from Bitwarden, LastPass, and KeePass; import can be previewed before it is committed.
 - Local secret scanning with configurable organization token rules and GitHub Code Scanning SARIF output.
 - SHA-256 or BLAKE3 release manifests, configuration and permission diagnostics, and safe bulk tag, favorite, and expiration operations.
+- Configurable scan failure thresholds for CI, including strict handling of inaccessible files and truncated results.
+- Combined, redacted vault posture reports for inventory, credential health, audit integrity, and policy results.
+- Machine-readable encrypted snapshot history and generated Bash, Elvish, Fish, PowerShell, and Zsh completions.
 
 ## Install
 
@@ -97,19 +100,24 @@ cryptxt keyinfo private-identity.txt
 
 ```sh
 cryptxt scan ./src --sarif > cryptxt-scan.sarif
+cryptxt scan ./src --fail-on high --fail-on-issues
 cryptxt manifest create ./dist --algorithm blake3 --output ./dist-manifest.json
 cryptxt manifest verify ./dist --manifest ./dist-manifest.json
 cryptxt doctor --strict
 ```
 
-The SARIF report redacts detected values and uses repository-relative paths. A manifest detects file changes; it is not a signature and does not authenticate the manifest itself.
+The SARIF report redacts detected values and uses repository-relative paths. `--fail-on high` fails for high or critical findings; `--fail-on-issues` also fails when the scan could not inspect some files or hit a result limit. A manifest detects file changes; it is not a signature and does not authenticate the manifest itself.
+
+Generate shell completions with `cryptxt completions zsh` (also supports `bash`, `elvish`, `fish`, and `powershell`) and install the output using your shell's completion setup.
 
 ### Use the encrypted vault
 
 ```sh
 cryptxt vault init ./team-vault.age
 cryptxt vault health --vault ./team-vault.age --json --fail-on-critical
+cryptxt vault posture --vault ./team-vault.age --profile team --json --fail-on warning
 cryptxt vault audit --vault ./team-vault.age
+cryptxt vault history --vault ./team-vault.age --json
 cryptxt vault import --vault ./team-vault.age ./keepass-export.csv --format keepass-csv --dry-run
 cryptxt vault import --vault ./team-vault.age ./keepass-export.csv --format keepass-csv
 cryptxt vault bulk-favorite --vault ./team-vault.age 'tag:engineering' --state favorite
@@ -117,6 +125,8 @@ cryptxt vault bulk-favorite --vault ./team-vault.age 'tag:engineering' --state f
 ```
 
 Vault commands prompt for the passphrase without echoing it. `health` reports credential metadata and recommendations, never the stored secret values. Bulk changes show a preview first; `--apply` is required to save them. Plaintext exports require an additional explicit confirmation and should be treated as sensitive files.
+
+`posture` combines inventory, credential health, audit-chain validation, and a selected policy profile in one report. Its JSON output contains aggregate counts and rule identifiers only; it omits entry titles, IDs, and secret values. The default `--fail-on critical` threshold is suitable for CI, while `--fail-on warning` also fails on warnings and `--fail-on never` always returns success after generating the report.
 
 ## Legacy compatibility
 
